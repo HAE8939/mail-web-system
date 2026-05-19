@@ -11,14 +11,8 @@
 
 如果微软登录的账号和当前选中的邮箱不一致，页面不会覆盖 refresh token。
 
-## 固定 Client ID
+## Client ID
 
-系统固定使用 Outlook Client ID：
-
-```text
-9e5f94bc-e8a4-4e73-b8be-63364c29d753
-```
-
-导入、体检、读取邮件和重新授权都会使用这个 Client ID。账号文件里保留 `clientId` 字段只是为了兼容备份格式。
+Client ID 由本机服务启动时通过 `OUTLOOK_CLIENT_ID` 提供，不在公开前端页面中明文展示。
 
 这个流程需要逐个邮箱登录授权；不能用邮箱密码批量静默生成个人 Outlook 账号的 refresh token。

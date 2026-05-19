@@ -11,7 +11,7 @@ const MAIL_PROXY = process.env.MAIL_PROXY || process.env.HTTPS_PROXY || process.
 const ALLOWED_ORIGINS = parseAllowedOrigins(process.env.MAIL_ALLOWED_ORIGINS || "");
 const DEFAULT_LIMIT = 5;
 const MAX_LIMIT = 10;
-const OUTLOOK_CLIENT_ID = "9e5f94bc-e8a4-4e73-b8be-63364c29d753";
+const OUTLOOK_CLIENT_ID = String(process.env.OUTLOOK_CLIENT_ID || "").trim();
 const ROOT_DIR = __dirname;
 const PUBLIC_DIR = path.join(ROOT_DIR, "public");
 const ACCOUNTS_FILE = process.env.ACCOUNTS_FILE || path.join(ROOT_DIR, "data", "accounts.json");
@@ -47,6 +47,7 @@ function createServer() {
           service: "local-mail-reader",
           proxyEnabled: Boolean(MAIL_PROXY),
           accountsFile: ACCOUNTS_FILE,
+          clientIdConfigured: Boolean(OUTLOOK_CLIENT_ID),
           defaultLimit: DEFAULT_LIMIT,
           maxLimit: MAX_LIMIT
         });
@@ -163,17 +164,17 @@ async function handleMailAll(request, response) {
 
 async function handleDeviceStart(request, response) {
   const payload = await readJson(request);
-  if (!String(payload.clientId || "").trim()) {
-    sendJson(response, 400, errorPayload("missing_fields", null, { missing: ["clientId"] }));
+  const clientId = getConfiguredClientId();
+  if (!clientId) {
+    sendJson(response, 500, errorPayload("client_id_unconfigured"));
     return;
   }
 
   try {
-    const data = await startDeviceCode(payload.clientId);
+    const data = await startDeviceCode(clientId);
     sendJson(response, 200, {
       ok: true,
       status: "authorization_pending",
-      clientId: payload.clientId,
       deviceCode: data.device_code,
       authority: data.authority,
       userCode: data.user_code,
@@ -190,13 +191,18 @@ async function handleDeviceStart(request, response) {
 
 async function handleDevicePoll(request, response) {
   const payload = await readJson(request);
-  if (!String(payload.clientId || "").trim() || !String(payload.deviceCode || "").trim()) {
-    sendJson(response, 400, errorPayload("missing_fields", null, { missing: ["clientId", "deviceCode"] }));
+  const clientId = getConfiguredClientId();
+  if (!clientId) {
+    sendJson(response, 500, errorPayload("client_id_unconfigured"));
+    return;
+  }
+  if (!String(payload.deviceCode || "").trim()) {
+    sendJson(response, 400, errorPayload("missing_fields", null, { missing: ["deviceCode"] }));
     return;
   }
 
   try {
-    const token = await pollDeviceToken(payload.clientId, payload.deviceCode, payload.authority);
+    const token = await pollDeviceToken(clientId, payload.deviceCode, payload.authority);
     let graphEmail = "";
     try {
       const profile = await fetchGraphJson("/me?$select=id,displayName,mail,userPrincipalName", token.access_token);
@@ -251,10 +257,14 @@ async function checkAccount(payload, options = {}) {
   if (missing.length) {
     return errorPayload("missing_fields", null, { missing });
   }
+  const clientId = getConfiguredClientId();
+  if (!clientId) {
+    return errorPayload("client_id_unconfigured");
+  }
 
   let token;
   try {
-    token = await exchangeRefreshToken(payload.clientId, payload.refreshToken);
+    token = await exchangeRefreshToken(clientId, payload.refreshToken);
   } catch (error) {
     return errorPayload(classifyTokenError(error), error);
   }
@@ -535,8 +545,12 @@ async function readJsonResponse(response) {
 }
 
 function getMissingAccountFields(payload) {
-  const fields = ["email", "password", "clientId", "refreshToken"];
+  const fields = ["email", "password", "refreshToken"];
   return fields.filter((field) => !String(payload[field] || "").trim());
+}
+
+function getConfiguredClientId() {
+  return OUTLOOK_CLIENT_ID;
 }
 
 function classifyTokenError(error) {
@@ -571,7 +585,8 @@ function publicCheckResult(result) {
 
 function errorPayload(status, error = null, extras = {}) {
   const messages = {
-    missing_fields: "账号信息不完整，邮箱、密码、clientId、refreshToken 都必须存在。",
+    missing_fields: "账号信息不完整，邮箱、密码、refreshToken 都必须存在。",
+    client_id_unconfigured: "本机服务尚未配置 Outlook Client ID。",
     refresh_expired: "refresh token 已失效、被撤销，或不属于当前授权应用。",
     wrong_client: "clientId 与 refresh token 不匹配，或授权应用类型不正确。",
     permission_missing: "微软授权缺少 Mail.Read / offline_access 权限，无法读取邮件。",
@@ -581,6 +596,7 @@ function errorPayload(status, error = null, extras = {}) {
     server_error: "本机服务处理失败。"
   };
   const solutions = {
+    client_id_unconfigured: "请在启动本机服务前设置 OUTLOOK_CLIENT_ID，或使用项目里的启动脚本。",
     refresh_expired: "请用同一个 clientId 重新走微软授权流程，获取新的 refresh token 后导入。邮箱密码不能静默修复个人微软账号的 refresh token。",
     wrong_client: "请确认导入的 clientId 与当初生成 refresh token 的应用一致；不一致时需要重新授权生成一组匹配数据。",
     permission_missing: "请重新授权并确认包含 Mail.Read 与 offline_access 权限。",
@@ -604,6 +620,7 @@ function statusToHttp(status) {
   const map = {
     ok: 200,
     missing_fields: 400,
+    client_id_unconfigured: 500,
     refresh_expired: 401,
     wrong_client: 400,
     permission_missing: 403,
@@ -683,7 +700,7 @@ function normalizeStoredAccount(account) {
     id: String(account.id || createId()),
     email: String(account.email || "").trim(),
     password: String(account.password || "").trim(),
-    clientId: OUTLOOK_CLIENT_ID,
+    clientId: OUTLOOK_CLIENT_ID ? "[hidden]" : String(account.clientId || "").trim(),
     refreshToken: String(account.refreshToken || "").trim(),
     tags: uniqueStrings(account.tags || []),
     notes: String(account.notes || ""),

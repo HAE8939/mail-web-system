@@ -4,7 +4,7 @@ const ACCOUNTS_API_URL = `${DEFAULT_LOCAL_SERVICE_ORIGIN}/api/accounts`;
 const DEFAULT_MAIL_API_URL = "http://127.0.0.1:8787/api/mail-all";
 const DEFAULT_MAIL_LIMIT = 5;
 const MAX_MAIL_LIMIT = 10;
-const OUTLOOK_CLIENT_ID = "9e5f94bc-e8a4-4e73-b8be-63364c29d753";
+const HIDDEN_CLIENT_ID_LABEL = "由本机服务提供";
 
 const state = {
   accounts: [],
@@ -436,7 +436,7 @@ function renderDetail() {
 
   $("#detail-email").value = account.email || "";
   $("#detail-password").value = account.password || "";
-  $("#detail-client-id").value = OUTLOOK_CLIENT_ID;
+  $("#detail-client-id").value = HIDDEN_CLIENT_ID_LABEL;
   $("#detail-refresh-token").value = account.refreshToken || "";
   $("#detail-status").value = account.status || "active";
   $("#detail-tags").value = (account.tags || []).join(", ");
@@ -454,7 +454,7 @@ function renderMailAccounts() {
   if (state.accounts.some((account) => account.id === current)) {
     select.value = current;
   }
-  $("#replacement-client-id").value = OUTLOOK_CLIENT_ID;
+  $("#replacement-client-id").value = HIDDEN_CLIENT_ID_LABEL;
 }
 
 function renderMails() {
@@ -620,15 +620,15 @@ function parseAccounts(text, delimiter, tags) {
     const raw = line.trim();
     if (!raw || raw.startsWith("#")) return;
     const parts = raw.split(delimiter);
-    if (parts.length < 4) {
+    if (parts.length < 3) {
       invalid.push({ line: index + 1, reason: "字段不足" });
       return;
     }
 
     const email = (parts[0] || "").trim();
     const password = (parts[1] || "").trim();
-    const clientId = (parts[2] || OUTLOOK_CLIENT_ID).trim();
-    const refreshToken = parts.slice(3).join(delimiter).trim();
+    const hasClientIdColumn = parts.length >= 4;
+    const refreshToken = (hasClientIdColumn ? parts.slice(3) : parts.slice(2)).join(delimiter).trim();
     if (!isEmail(email) || !password || !refreshToken) {
       invalid.push({ line: index + 1, reason: "邮箱或必要字段无效" });
       return;
@@ -637,7 +637,7 @@ function parseAccounts(text, delimiter, tags) {
     valid.push(normalizeAccount({
       email,
       password,
-      clientId,
+      clientId: HIDDEN_CLIENT_ID_LABEL,
       refreshToken,
       tags
     }));
@@ -672,7 +672,7 @@ function normalizeAccount(account) {
     id: account.id || createId(),
     email: String(account.email || "").trim(),
     password: String(account.password || "").trim(),
-    clientId: OUTLOOK_CLIENT_ID,
+    clientId: HIDDEN_CLIENT_ID_LABEL,
     refreshToken: String(account.refreshToken || "").trim(),
     tags: uniqueTags(account.tags || []),
     notes: account.notes || "",
@@ -687,7 +687,7 @@ function serializeAccount(account) {
     id: account.id,
     email: account.email,
     password: account.password,
-    clientId: OUTLOOK_CLIENT_ID,
+    clientId: HIDDEN_CLIENT_ID_LABEL,
     refreshToken: account.refreshToken,
     tags: account.tags || [],
     notes: account.notes || "",
@@ -726,7 +726,7 @@ async function saveDetail(event) {
 
   account.email = email;
   account.password = password;
-  account.clientId = OUTLOOK_CLIENT_ID;
+  account.clientId = HIDDEN_CLIENT_ID_LABEL;
   account.refreshToken = refreshToken;
   account.status = $("#detail-status").value;
   account.tags = uniqueTags(splitTags($("#detail-tags").value));
@@ -928,21 +928,16 @@ async function startReauthorization() {
   });
 
   try {
-    const authClientId = getAuthorizationClientId(settings.account);
     const response = await fetch(buildSiblingApiUrl(settings.apiUrl, "/api/auth/device/start"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        clientId: authClientId
-      })
+      body: JSON.stringify({})
     });
     const data = await readResponseJson(response);
     if (!response.ok || data.ok === false) throw createApiError(data, `授权启动失败：接口返回 ${response.status}`);
 
     state.authSession = {
       accountId: settings.account.id,
-      originalClientId: settings.account.clientId,
-      clientId: authClientId,
       apiUrl: settings.apiUrl,
       deviceCode: data.deviceCode,
       authority: data.authority || "consumers"
@@ -974,7 +969,6 @@ async function pollReauthorization() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        clientId: session.clientId,
         deviceCode: session.deviceCode,
         authority: session.authority
       })
@@ -994,7 +988,7 @@ async function pollReauthorization() {
     }
     if (!data.refreshToken) throw new Error("微软没有返回新的 refresh token");
 
-    account.clientId = OUTLOOK_CLIENT_ID;
+    account.clientId = HIDDEN_CLIENT_ID_LABEL;
     account.refreshToken = data.refreshToken;
     account.updatedAt = new Date().toISOString();
     account.status = "active";
@@ -1030,10 +1024,6 @@ async function pollReauthorization() {
   }
 }
 
-function getAuthorizationClientId(account) {
-  return OUTLOOK_CLIENT_ID;
-}
-
 async function loadMailbox(mailbox) {
   const settings = getMailRequestSettings(mailbox);
   if (!settings) return;
@@ -1053,7 +1043,7 @@ async function loadMailbox(mailbox) {
     if (settings.mode === "legacy") {
       const params = new URLSearchParams({
         refresh_token: settings.account.refreshToken,
-        client_id: settings.account.clientId,
+        client_id: "",
         email: settings.account.email,
         mailbox,
         limit: String(settings.limit),
@@ -1115,7 +1105,7 @@ function buildMailPayload(account, mailbox, limit) {
   return {
     email: account.email,
     password: account.password,
-    clientId: OUTLOOK_CLIENT_ID,
+    clientId: HIDDEN_CLIENT_ID_LABEL,
     refreshToken: account.refreshToken,
     mailbox,
     limit
@@ -1232,7 +1222,7 @@ function buildBackupMarkdown(accounts) {
     accounts: accounts.map((account) => ({
       email: account.email,
       password: account.password,
-      clientId: OUTLOOK_CLIENT_ID,
+      clientId: HIDDEN_CLIENT_ID_LABEL,
       refreshToken: account.refreshToken,
       tags: account.tags || [],
       status: account.status || "active",

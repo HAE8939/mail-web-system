@@ -18,9 +18,18 @@ https://hae8939.github.io/mail-web-system/
 
 ## 本机启动
 
-在需要使用邮件读取和账号文件保存的电脑上启动本机服务：
+Windows 下推荐双击：
+
+```text
+启动本机服务.bat
+```
+
+启动器会提示输入 Microsoft 应用 Client ID，并询问后端访问微软接口是否需要走代理。代理端口因 VPN 工具不同而不同，请按你本机 VPN 的实际端口填写。
+
+也可以手动启动：
 
 ```powershell
+$env:OUTLOOK_CLIENT_ID="你的微软应用 Client ID"
 $env:MAIL_ALLOWED_ORIGINS="https://hae8939.github.io"
 node server.js
 ```
@@ -28,7 +37,8 @@ node server.js
 如果这台电脑需要代理才能访问微软：
 
 ```powershell
-$env:MAIL_PROXY="http://127.0.0.1:7890"
+$env:MAIL_PROXY="http://127.0.0.1:你的代理端口"
+$env:OUTLOOK_CLIENT_ID="你的微软应用 Client ID"
 $env:MAIL_ALLOWED_ORIGINS="https://hae8939.github.io"
 node server.js
 ```
@@ -50,7 +60,7 @@ cd mail-web-system
 ```
 
 3. 把原电脑的 `data/accounts.json` 复制到新电脑同一路径。
-4. 启动 `node server.js`。
+4. 双击 `启动本机服务.bat`，或按上面的命令手动启动。
 5. 打开 GitHub Pages 地址使用。
 
 ## 导入格式
@@ -58,20 +68,20 @@ cd mail-web-system
 在“导入”页面粘贴文本时，每行一条账号，默认分隔符是 `----`：
 
 ```text
-Email----Password----Client ID----Refresh Token
+Email----Password----Refresh Token
 ```
 
 示例：
 
 ```text
-user@outlook.com----邮箱密码----9e5f94bc-e8a4-4e73-b8be-63364c29d753----refresh_token
+user@outlook.com----邮箱密码----refresh_token
 ```
 
-也可以导入本页面导出的完整 Markdown 备份，用来恢复标签、状态和备注。
+旧四段格式仍可导入，但 Client ID 不会在前端页面公开显示。也可以导入本页面导出的完整 Markdown 备份，用来恢复标签、状态和备注。
 
 ## 邮件读取规则
 
-- 系统固定 Outlook Client ID：`9e5f94bc-e8a4-4e73-b8be-63364c29d753`。
+- Outlook Client ID 由本机服务启动时通过 `OUTLOOK_CLIENT_ID` 提供，不在公开前端页面中明文展示。
 - 个人 Outlook/Hotmail 账号不支持后台用邮箱密码直登微软；密码只用于确认记录完整。
 - 如果 refresh token 失效，需要重新走微软交互授权。
 - 默认读取最新 5 封邮件，服务端最多允许 10 封。

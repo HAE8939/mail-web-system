@@ -161,7 +161,7 @@
                   <th>邮箱</th>
                   <th>标签 / 状态</th>
                   <th>密码</th>
-                  <th>Outlook Client ID</th>
+                  <th>Client ID</th>
                   <th>刷新令牌</th>
                   <th>备注</th>
                   <th>操作</th>
@@ -189,7 +189,7 @@
                 <input id="detail-password" type="text" autocomplete="off">
               </label>
               <label>
-                <span>固定 Outlook Client ID</span>
+                <span>Client ID</span>
                 <input id="detail-client-id" type="text" readonly>
               </label>
               <label>
@@ -240,9 +240,9 @@
               </div>
               <div class="hint-box compact-hint">
                 <strong>导入格式</strong>
-                <p>每行一条：Email----Password----Client ID----Refresh Token</p>
+                <p>每行一条：Email----Password----Refresh Token。旧四段格式仍可导入，但 Client ID 不会在前端显示。</p>
               </div>
-              <textarea id="paste-input" rows="12" spellcheck="false" placeholder="user@outlook.com----邮箱密码----9e5f94bc-e8a4-4e73-b8be-63364c29d753----refresh_token"></textarea>
+              <textarea id="paste-input" rows="12" spellcheck="false" placeholder="user@outlook.com----邮箱密码----refresh_token"></textarea>
               <div class="toolbar compact-toolbar">
                 <label>
                   <span>分隔符</span>
@@ -351,7 +351,7 @@
                   <input id="mail-limit" type="number" min="1" max="10" value="5">
                 </label>
                 <label>
-                  <span>固定 Outlook Client ID</span>
+                  <span>Client ID</span>
                   <input id="replacement-client-id" type="text" readonly>
                 </label>
                 <label class="checkbox-row">
