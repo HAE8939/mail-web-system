@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; connect-src 'self' http: https:; style-src 'self'; script-src 'self'; frame-src 'self' data: blob:;">
+  <title>Outlook 邮箱资产管理台</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="主导航">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">OM</div>
+        <div>
+          <strong>邮箱资产管理台</strong>
+          <span>本地文件 · 自动保存</span>
+        </div>
+      </div>
+
+      <nav class="nav-list">
+        <button class="nav-item active" data-section="dashboard" type="button">总览</button>
+        <button class="nav-item" data-section="accounts" type="button">邮箱库</button>
+        <button class="nav-item" data-section="import" type="button">导入</button>
+        <button class="nav-item" data-section="mail" type="button">邮件读取</button>
+      </nav>
+
+      <div class="sidebar-note">
+        <strong>建议</strong>
+        <span>只管理你拥有或被授权管理的邮箱。陌生页面和陌生接口不应接收刷新令牌。</span>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Outlook inventory</p>
+          <h1 id="page-title">总览</h1>
+        </div>
+        <div class="topbar-actions">
+          <span class="vault-pill" id="vault-state">正在读取文件</span>
+          <button class="ghost-button" id="lock-button" type="button">重新读取文件</button>
+          <button class="primary-button" id="save-vault-button" type="button">保存并导出备份</button>
+        </div>
+      </header>
+
+      <main>
+        <section class="content-section active" id="dashboard" aria-labelledby="dashboard-title">
+          <div class="section-heading">
+            <div>
+              <h2 id="dashboard-title">资产总览</h2>
+              <p>把 Outlook 邮箱、密码和刷新令牌保存到本机文件，前端只作为管理视图。</p>
+            </div>
+            <div class="inline-actions">
+              <button class="secondary-button" data-jump="import" type="button">导入邮箱</button>
+            </div>
+          </div>
+
+          <div class="metric-grid">
+            <article class="metric-card">
+              <span>邮箱总数</span>
+              <strong id="metric-total">0</strong>
+              <small id="metric-total-note">尚未导入</small>
+            </article>
+            <article class="metric-card">
+              <span>域名数量</span>
+              <strong id="metric-domains">0</strong>
+              <small>按邮箱后缀统计</small>
+            </article>
+            <article class="metric-card">
+              <span>需要关注</span>
+              <strong id="metric-risks">0</strong>
+              <small>缺字段、短令牌、重复项</small>
+            </article>
+            <article class="metric-card">
+              <span>已选择</span>
+              <strong id="metric-selected">0</strong>
+              <small>可批量处理</small>
+            </article>
+          </div>
+
+          <div class="dashboard-layout">
+            <section class="panel">
+              <div class="panel-title-row">
+                <h3>域名分布</h3>
+                <span class="soft-label" id="domain-count-label">0 个域名</span>
+              </div>
+              <div class="bar-list" id="domain-bars"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-title-row">
+                <h3>安全体检</h3>
+                <button class="text-button" data-jump="import" type="button">查看详情</button>
+              </div>
+              <ul class="risk-list" id="risk-list"></ul>
+            </section>
+          </div>
+        </section>
+
+        <section class="content-section" id="accounts" aria-labelledby="accounts-title">
+          <div class="section-heading">
+            <div>
+              <h2 id="accounts-title">邮箱库</h2>
+              <p>搜索、筛选、打标、备注和导出。敏感字段默认遮挡。</p>
+            </div>
+            <button class="secondary-button" id="reveal-button" type="button">临时显示敏感字段</button>
+          </div>
+
+          <div class="toolbar">
+            <label>
+              <span>搜索</span>
+              <input id="search-input" type="search" placeholder="邮箱、标签、备注">
+            </label>
+            <label>
+              <span>状态</span>
+              <select id="status-filter">
+                <option value="all">全部</option>
+                <option value="active">正常</option>
+                <option value="review">待检查</option>
+                <option value="stale">停用</option>
+                <option value="problem">异常</option>
+              </select>
+            </label>
+            <label>
+              <span>域名</span>
+              <select id="domain-filter">
+                <option value="all">全部</option>
+              </select>
+            </label>
+            <label>
+              <span>标签</span>
+              <select id="tag-filter">
+                <option value="all">全部</option>
+              </select>
+            </label>
+            <label>
+              <span>每页</span>
+              <select id="page-size">
+                <option value="20">20</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="bulk-bar">
+            <span id="bulk-count">未选择</span>
+            <input id="bulk-tag-input" type="text" placeholder="给选中项添加标签">
+            <button class="secondary-button" id="bulk-tag-button" type="button">添加标签</button>
+            <button class="secondary-button" id="export-selected-button" type="button">导出选中备份</button>
+            <button class="danger-button" id="delete-selected-button" type="button">删除选中</button>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th><input id="select-page" type="checkbox" aria-label="选择当前页"></th>
+                  <th>邮箱</th>
+                  <th>标签 / 状态</th>
+                  <th>密码</th>
+                  <th>Outlook Client ID</th>
+                  <th>刷新令牌</th>
+                  <th>备注</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="account-table-body"></tbody>
+            </table>
+          </div>
+
+          <div class="pagination" id="pagination"></div>
+
+          <aside class="detail-drawer" id="detail-drawer" aria-live="polite">
+            <div class="panel-title-row">
+              <h3>账号详情</h3>
+              <button class="text-button" id="close-detail-button" type="button">收起</button>
+            </div>
+            <div id="detail-empty" class="empty-state">选择一条邮箱后，可编辑凭据、标签、状态和备注。</div>
+            <form id="detail-form" class="detail-form hidden">
+              <label>
+                <span>邮箱</span>
+                <input id="detail-email" type="email">
+              </label>
+              <label>
+                <span>邮箱密码</span>
+                <input id="detail-password" type="text" autocomplete="off">
+              </label>
+              <label>
+                <span>固定 Outlook Client ID</span>
+                <input id="detail-client-id" type="text" readonly>
+              </label>
+              <label>
+                <span>Refresh Token</span>
+                <textarea id="detail-refresh-token" rows="3" spellcheck="false"></textarea>
+              </label>
+              <label>
+                <span>状态</span>
+                <select id="detail-status">
+                  <option value="active">正常</option>
+                  <option value="review">待检查</option>
+                  <option value="stale">停用</option>
+                  <option value="problem">异常</option>
+                </select>
+              </label>
+              <label>
+                <span>标签，用英文逗号分隔</span>
+                <input id="detail-tags" type="text">
+              </label>
+              <label>
+                <span>备注</span>
+                <textarea id="detail-notes" rows="4"></textarea>
+              </label>
+              <div class="inline-actions">
+                <button class="primary-button" type="submit">保存详情</button>
+                <button class="danger-button" id="detail-delete-button" type="button">删除此邮箱</button>
+              </div>
+            </form>
+          </aside>
+        </section>
+
+        <section class="content-section" id="import" aria-labelledby="import-title">
+          <div class="section-heading">
+            <div>
+              <h2 id="import-title">导入邮箱</h2>
+              <p>支持四段文本格式，也支持本页面导出的完整 Markdown 备份。账号会自动保存到 data/accounts.json。</p>
+            </div>
+          </div>
+
+          <div class="import-grid">
+            <section class="panel import-panel">
+              <div class="panel-title-row">
+                <h3>粘贴或选择文件</h3>
+                <label class="file-button">
+                  选择 Markdown / TXT
+                  <input id="file-input" type="file" accept=".md,.txt,.csv,text/plain,text/markdown">
+                </label>
+              </div>
+              <div class="hint-box compact-hint">
+                <strong>导入格式</strong>
+                <p>每行一条：Email----Password----Client ID----Refresh Token</p>
+              </div>
+              <textarea id="paste-input" rows="12" spellcheck="false" placeholder="user@outlook.com----邮箱密码----9e5f94bc-e8a4-4e73-b8be-63364c29d753----refresh_token"></textarea>
+              <div class="toolbar compact-toolbar">
+                <label>
+                  <span>分隔符</span>
+                  <input id="delimiter-input" type="text" value="----">
+                </label>
+                <label>
+                  <span>重复邮箱</span>
+                  <select id="duplicate-mode">
+                    <option value="skip">保留现有</option>
+                    <option value="update">更新为新数据</option>
+                    <option value="merge">只合并标签</option>
+                  </select>
+                </label>
+                <label>
+                  <span>导入标签，可选</span>
+                  <input id="import-tags" type="text" placeholder="例如 outlook, project-a">
+                </label>
+              </div>
+              <div class="inline-actions">
+                <button class="primary-button" id="parse-import-button" type="button">解析并导入</button>
+                <button class="secondary-button" id="clear-paste-button" type="button">清空输入</button>
+              </div>
+            </section>
+
+            <div class="import-side-column">
+              <section class="panel">
+                <h3>导入结果</h3>
+                <div class="import-summary" id="import-summary">
+                  <p>还没有导入。你可以选择原始四段文本文件，也可以选择本页面导出的完整备份文件。</p>
+                </div>
+                <div class="hint-box">
+                  <strong>重要</strong>
+                  <p>完整备份是明文 Markdown，会包含密码、刷新令牌、标签、状态和备注。换设备时导入它即可恢复，但请像保管密码本一样保存它。</p>
+                </div>
+              </section>
+
+              <section class="panel">
+                <h3>本地文件库</h3>
+                <div class="detail-form">
+                  <label>
+                    <span>账号文件</span>
+                    <input id="master-password" type="text" value="data/accounts.json" readonly>
+                  </label>
+                  <div class="inline-actions">
+                    <button class="primary-button" id="unlock-button" type="button">从文件重新读取</button>
+                    <button class="danger-button" id="clear-vault-button" type="button">迁移旧浏览器缓存</button>
+                  </div>
+                </div>
+                <div class="hint-box">
+                  <strong>明文文件提醒</strong>
+                  <p>data/accounts.json 会包含邮箱密码和 refresh token。不要提交到 Git、同步到网盘或分享给他人。</p>
+                </div>
+              </section>
+            </div>
+          </div>
+
+          <div class="security-grid">
+            <section class="panel">
+              <h3>体检详情</h3>
+              <div class="risk-grid" id="risk-detail-grid"></div>
+            </section>
+
+            <section class="panel analysis-panel">
+              <h3>当前安全说明</h3>
+              <ul class="analysis-list">
+                <li>推荐通过本机 Node 服务读取邮件，服务只监听 127.0.0.1。</li>
+                <li>账号库保存到本地明文文件 data/accounts.json，不再依赖浏览器缓存长期保存。</li>
+                <li>安全 POST 模式会把账号信息放进请求正文，不再把 refresh token 拼进 URL。</li>
+                <li>个人 Outlook/Hotmail 账号不支持后台密码直登；refresh token 失效后需要重新授权。</li>
+                <li>默认只读取 5 封邮件，服务端最多允许 10 封。</li>
+                <li>邮件正文使用沙箱 iframe 预览，仍建议谨慎查看陌生邮件链接和附件。</li>
+              </ul>
+            </section>
+          </div>
+        </section>
+
+        <section class="content-section" id="mail" aria-labelledby="mail-title">
+          <div class="section-heading">
+            <div>
+              <h2 id="mail-title">邮件读取</h2>
+              <p>建议接入你自己部署的后端接口。兼容旧接口会把令牌放进 URL，只适合临时排查。</p>
+            </div>
+          </div>
+
+          <div class="mail-layout">
+            <section class="panel">
+              <h3>接口配置</h3>
+              <div class="detail-form">
+                <label>
+                  <span>选择账号</span>
+                  <select id="mail-account"></select>
+                </label>
+                <label>
+                  <span>接口模式</span>
+                  <select id="api-mode">
+                    <option value="post">安全 POST JSON</option>
+                    <option value="legacy">兼容旧 GET 接口</option>
+                  </select>
+                </label>
+                <label>
+                  <span>接口地址</span>
+                  <input id="api-url" type="url" value="http://127.0.0.1:8787/api/mail-all" placeholder="http://127.0.0.1:8787/api/mail-all">
+                </label>
+                <label>
+                  <span>服务密码</span>
+                  <input id="service-password" type="password" autocomplete="off">
+                </label>
+                <label>
+                  <span>读取封数</span>
+                  <input id="mail-limit" type="number" min="1" max="10" value="5">
+                </label>
+                <label>
+                  <span>固定 Outlook Client ID</span>
+                  <input id="replacement-client-id" type="text" readonly>
+                </label>
+                <label class="checkbox-row">
+                  <input id="allow-legacy" type="checkbox">
+                  <span>我确认兼容旧接口会把敏感令牌放进 URL</span>
+                </label>
+              </div>
+              <div class="inline-actions">
+                <button class="secondary-button" id="check-account-button" type="button">体检账号</button>
+                <button class="secondary-button" id="start-auth-button" type="button">重新授权</button>
+                <button class="secondary-button hidden" id="poll-auth-button" type="button">检查授权结果</button>
+                <button class="primary-button" id="load-inbox-button" type="button">读取收件箱</button>
+                <button class="secondary-button" id="load-junk-button" type="button">读取垃圾箱</button>
+              </div>
+              <div class="auth-panel hidden" id="auth-panel">
+                <strong>微软重新授权</strong>
+                <p id="auth-message">请按提示完成微软登录。</p>
+                <div class="auth-code" id="auth-code"></div>
+                <a id="auth-link" href="#" target="_blank" rel="noreferrer">打开微软授权页面</a>
+              </div>
+              <div class="mail-status" id="mail-check-result">
+                <strong>未体检</strong>
+                <p>读取前建议先体检账号：本机服务会验证 refresh token 是否可用，以及是否具备 Microsoft Graph 邮件读取权限。</p>
+              </div>
+              <div class="hint-box">
+                <strong>自建接口建议</strong>
+                <p>默认连接本机服务。个人 Outlook/Hotmail 账号不支持后台密码直登；如果 refresh token 失效，需要重新走微软交互授权。</p>
+              </div>
+            </section>
+
+            <section class="panel mail-list-panel">
+              <div class="panel-title-row">
+                <h3>邮件列表</h3>
+                <span class="soft-label" id="mail-count-label">0 封</span>
+              </div>
+              <div class="mail-list" id="mail-list"></div>
+            </section>
+
+            <section class="panel mail-detail-panel">
+              <div class="panel-title-row">
+                <h3>邮件内容</h3>
+                <span class="soft-label">沙箱预览</span>
+              </div>
+              <div id="mail-detail-empty" class="empty-state">读取邮件后，在左侧选择一封查看内容。</div>
+              <iframe id="mail-frame" title="邮件内容预览" sandbox="" class="hidden"></iframe>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>

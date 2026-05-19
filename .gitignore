@@ -1,0 +1,10 @@
+outlook_full_backup_*.md
+archives/
+data/accounts.json
+data/*.tmp
+data/backups/
+data/**/*.tmp
+*.log
+.env
+node_modules/
+.DS_Store
