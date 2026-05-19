@@ -7,7 +7,6 @@ const path = require("node:path");
 
 const HOST = process.env.MAIL_SERVICE_HOST || "127.0.0.1";
 const PORT = Number(process.env.MAIL_SERVICE_PORT || process.env.PORT || 8787);
-const SERVICE_PASSWORD = process.env.MAIL_SERVICE_PASSWORD || "";
 const MAIL_PROXY = process.env.MAIL_PROXY || process.env.HTTPS_PROXY || process.env.HTTP_PROXY || "";
 const ALLOWED_ORIGINS = parseAllowedOrigins(process.env.MAIL_ALLOWED_ORIGINS || "");
 const DEFAULT_LIMIT = 5;
@@ -46,7 +45,6 @@ function createServer() {
         sendJson(response, 200, {
           ok: true,
           service: "local-mail-reader",
-          servicePasswordRequired: Boolean(SERVICE_PASSWORD),
           proxyEnabled: Boolean(MAIL_PROXY),
           accountsFile: ACCOUNTS_FILE,
           defaultLimit: DEFAULT_LIMIT,
@@ -122,24 +120,12 @@ async function handlePutAccounts(request, response) {
 
 async function handleCheckAccount(request, response) {
   const payload = await readJson(request);
-  const passwordError = verifyServicePassword(payload);
-  if (passwordError) {
-    sendJson(response, statusToHttp(passwordError.status), passwordError);
-    return;
-  }
-
   const check = await checkAccount(payload);
   sendJson(response, statusToHttp(check.status), publicCheckResult(check));
 }
 
 async function handleMailAll(request, response) {
   const payload = await readJson(request);
-  const passwordError = verifyServicePassword(payload);
-  if (passwordError) {
-    sendJson(response, statusToHttp(passwordError.status), passwordError);
-    return;
-  }
-
   const check = await checkAccount(payload, { includeToken: true, mailbox: payload.mailbox });
   if (!check.ok) {
     sendJson(response, statusToHttp(check.status), publicCheckResult(check));
@@ -177,12 +163,6 @@ async function handleMailAll(request, response) {
 
 async function handleDeviceStart(request, response) {
   const payload = await readJson(request);
-  const passwordError = verifyServicePassword(payload);
-  if (passwordError) {
-    sendJson(response, statusToHttp(passwordError.status), passwordError);
-    return;
-  }
-
   if (!String(payload.clientId || "").trim()) {
     sendJson(response, 400, errorPayload("missing_fields", null, { missing: ["clientId"] }));
     return;
@@ -210,12 +190,6 @@ async function handleDeviceStart(request, response) {
 
 async function handleDevicePoll(request, response) {
   const payload = await readJson(request);
-  const passwordError = verifyServicePassword(payload);
-  if (passwordError) {
-    sendJson(response, statusToHttp(passwordError.status), passwordError);
-    return;
-  }
-
   if (!String(payload.clientId || "").trim() || !String(payload.deviceCode || "").trim()) {
     sendJson(response, 400, errorPayload("missing_fields", null, { missing: ["clientId", "deviceCode"] }));
     return;
@@ -560,12 +534,6 @@ async function readJsonResponse(response) {
   }
 }
 
-function verifyServicePassword(payload) {
-  if (!SERVICE_PASSWORD) return errorPayload("service_password_unconfigured");
-  if (String(payload.servicePassword || "") === SERVICE_PASSWORD) return null;
-  return errorPayload("service_password_invalid");
-}
-
 function getMissingAccountFields(payload) {
   const fields = ["email", "password", "clientId", "refreshToken"];
   return fields.filter((field) => !String(payload[field] || "").trim());
@@ -604,8 +572,6 @@ function publicCheckResult(result) {
 function errorPayload(status, error = null, extras = {}) {
   const messages = {
     missing_fields: "账号信息不完整，邮箱、密码、clientId、refreshToken 都必须存在。",
-    service_password_unconfigured: "本机服务尚未设置 MAIL_SERVICE_PASSWORD，已拒绝处理邮件请求。",
-    service_password_invalid: "服务密码不正确。",
     refresh_expired: "refresh token 已失效、被撤销，或不属于当前授权应用。",
     wrong_client: "clientId 与 refresh token 不匹配，或授权应用类型不正确。",
     permission_missing: "微软授权缺少 Mail.Read / offline_access 权限，无法读取邮件。",
@@ -615,7 +581,6 @@ function errorPayload(status, error = null, extras = {}) {
     server_error: "本机服务处理失败。"
   };
   const solutions = {
-    service_password_unconfigured: "请先在启动服务前设置 MAIL_SERVICE_PASSWORD，再重新运行 node server.js。",
     refresh_expired: "请用同一个 clientId 重新走微软授权流程，获取新的 refresh token 后导入。邮箱密码不能静默修复个人微软账号的 refresh token。",
     wrong_client: "请确认导入的 clientId 与当初生成 refresh token 的应用一致；不一致时需要重新授权生成一组匹配数据。",
     permission_missing: "请重新授权并确认包含 Mail.Read 与 offline_access 权限。",
@@ -639,8 +604,6 @@ function statusToHttp(status) {
   const map = {
     ok: 200,
     missing_fields: 400,
-    service_password_unconfigured: 503,
-    service_password_invalid: 401,
     refresh_expired: 401,
     wrong_client: 400,
     permission_missing: 403,
@@ -809,8 +772,7 @@ function setCorsHeaders(request, response) {
 
 if (require.main === module) {
   createServer().listen(PORT, HOST, () => {
-    const passwordState = SERVICE_PASSWORD ? "已启用服务密码" : "未设置服务密码";
-    console.log(`[local-mail-reader] http://${HOST}:${PORT} (${passwordState})`);
+    console.log(`[local-mail-reader] http://${HOST}:${PORT}`);
   });
 }
 

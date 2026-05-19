@@ -897,7 +897,7 @@ async function checkSelectedAccount() {
     const response = await fetch(buildSiblingApiUrl(settings.apiUrl, "/api/check-account"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(buildMailPayload(settings.account, settings.mailbox, settings.limit, settings.servicePassword))
+      body: JSON.stringify(buildMailPayload(settings.account, settings.mailbox, settings.limit))
     });
     const data = await readResponseJson(response);
     if (!response.ok || data.ok === false) throw createApiError(data, `体检失败：接口返回 ${response.status}`);
@@ -933,8 +933,7 @@ async function startReauthorization() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        clientId: authClientId,
-        servicePassword: settings.servicePassword
+        clientId: authClientId
       })
     });
     const data = await readResponseJson(response);
@@ -945,7 +944,6 @@ async function startReauthorization() {
       originalClientId: settings.account.clientId,
       clientId: authClientId,
       apiUrl: settings.apiUrl,
-      servicePassword: settings.servicePassword,
       deviceCode: data.deviceCode,
       authority: data.authority || "consumers"
     };
@@ -978,8 +976,7 @@ async function pollReauthorization() {
       body: JSON.stringify({
         clientId: session.clientId,
         deviceCode: session.deviceCode,
-        authority: session.authority,
-        servicePassword: session.servicePassword
+        authority: session.authority
       })
     });
     const data = await readResponseJson(response);
@@ -1061,7 +1058,7 @@ async function loadMailbox(mailbox) {
         mailbox,
         limit: String(settings.limit),
         response_type: "json",
-        password: settings.servicePassword
+        password: ""
       });
       const joiner = settings.apiUrl.includes("?") ? "&" : "?";
       response = await fetch(`${settings.apiUrl}${joiner}${params.toString()}`);
@@ -1069,7 +1066,7 @@ async function loadMailbox(mailbox) {
       response = await fetch(settings.apiUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(buildMailPayload(settings.account, mailbox, settings.limit, settings.servicePassword))
+        body: JSON.stringify(buildMailPayload(settings.account, mailbox, settings.limit))
       });
     }
 
@@ -1098,7 +1095,6 @@ function getMailRequestSettings(mailbox = "INBOX") {
   const account = state.accounts.find((item) => item.id === $("#mail-account").value);
   const apiUrl = $("#api-url").value.trim() || DEFAULT_MAIL_API_URL;
   const mode = $("#api-mode").value;
-  const servicePassword = $("#service-password").value;
   const limit = normalizeMailLimitInput();
   if (!account) {
     toast("请选择账号");
@@ -1112,18 +1108,17 @@ function getMailRequestSettings(mailbox = "INBOX") {
     toast("兼容旧接口需要先勾选风险确认");
     return null;
   }
-  return { account, apiUrl, mode, servicePassword, mailbox, limit };
+  return { account, apiUrl, mode, mailbox, limit };
 }
 
-function buildMailPayload(account, mailbox, limit, servicePassword) {
+function buildMailPayload(account, mailbox, limit) {
   return {
     email: account.email,
     password: account.password,
     clientId: OUTLOOK_CLIENT_ID,
     refreshToken: account.refreshToken,
     mailbox,
-    limit,
-    servicePassword
+    limit
   };
 }
 
@@ -1172,8 +1167,6 @@ function renderMailStatus(result) {
     ok: "体检通过",
     checking: "正在体检",
     missing_fields: "账号信息不完整",
-    service_password_unconfigured: "本机服务未设置服务密码",
-    service_password_invalid: "服务密码不正确",
     refresh_expired: "Refresh token 已失效",
     wrong_client: "Client ID 不匹配",
     permission_missing: "缺少邮件权限",
